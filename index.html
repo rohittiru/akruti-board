@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Akruti — WIG Tracker</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<style>
+:root { color-scheme: light; }
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  background: #f8f9fa; color: #1a1a2e; min-height: 100vh;
+}
+.login-wrap { display: flex; justify-content: center; align-items: center; min-height: 100vh; padding: 20px; }
+.login-box { background: #fff; border-radius: 16px; padding: 32px; box-shadow: 0 4px 24px rgba(0,0,0,0.1); width: 100%; max-width: 360px; }
+.login-box h1 { font-size: 20px; margin-bottom: 4px; color: #1e293b; }
+.login-box .subtitle { font-size: 13px; color: #64748b; margin-bottom: 24px; }
+.login-box label { display: block; font-size: 11px; font-weight: 600; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px; margin-top: 12px; }
+.login-box input { width: 100%; padding: 10px 12px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 14px; outline: none; }
+.login-box input:focus { border-color: #3b82f6; box-shadow: 0 0 0 3px rgba(59,130,246,0.1); }
+.login-btn { width: 100%; padding: 12px; background: #1e293b; color: #fff; border: none; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; margin-top: 20px; }
+.login-btn:hover { background: #334155; }
+.login-error { color: #dc2626; font-size: 12px; margin-top: 8px; display: none; }
+.app { display: none; padding: 16px; max-width: 1400px; margin: 0 auto; }
+.app.active { display: block; }
+.topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+.topbar-left { display: flex; align-items: center; gap: 10px; }
+.topbar-avatar { width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; color: #fff; }
+.topbar-name { font-size: 14px; font-weight: 600; color: #374151; }
+.topbar-role { font-size: 11px; color: #9ca3af; }
+.logout-btn { padding: 6px 12px; background: #f3f4f6; border: 1px solid #d1d5db; border-radius: 6px; font-size: 12px; color: #374151; cursor: pointer; }
+.logout-btn:hover { background: #e5e7eb; }
+.sync-dot { width: 8px; height: 8px; border-radius: 50%; background: #22c55e; display: inline-block; margin-right: 4px; }
+.sync-label { font-size: 10px; color: #6b7280; }
+.tab-bar { display: flex; gap: 0; margin-bottom: 16px; border-bottom: 2px solid #e5e7eb; }
+.tab-btn { padding: 10px 20px; font-size: 13px; font-weight: 600; color: #6b7280; background: none; border: none; cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -2px; transition: all 0.15s; }
+.tab-btn:hover { color: #374151; }
+.tab-btn.active { color: #1e293b; border-bottom-color: #1e293b; }
+.tab-panel { display: none; }
+.tab-panel.active { display: block; }
+.wig-banner { background: linear-gradient(135deg, #1e293b 0%, #334155 100%); color: #fff; border-radius: 12px; padding: 14px 18px; margin-bottom: 4px; display: flex; justify-content: space-between; align-items: center; }
+.wig-label { font-size: 10px; text-transform: uppercase; letter-spacing: 1.5px; color: #94a3b8; margin-bottom: 4px; }
+.wig-text { font-size: 15px; font-weight: 600; }
+.wig-deadline { font-size: 11px; color: #94a3b8; margin-top: 2px; }
+.wig-number { font-size: 22px; font-weight: 800; }
+.wig-pace { font-size: 11px; color: #94a3b8; }
+.wig-bar-wrap { width: 100%; background: #475569; border-radius: 6px; height: 8px; overflow: hidden; margin-bottom: 16px; }
+.wig-bar-fill { height: 100%; border-radius: 6px; background: linear-gradient(90deg, #f59e0b, #22c55e); transition: width 0.4s ease; }
+.scoreboard { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 20px; }
+@media (max-width: 600px) { .scoreboard { grid-template-columns: 1fr; } }
+.score-section { background: #fff; border-radius: 12px; padding: 14px 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+.score-section h3 { font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: #666; margin-bottom: 10px; display: flex; align-items: center; gap: 6px; }
+.dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+.lead-dot { background: #3b82f6; }
+.lag-dot { background: #f59e0b; }
+.metric-row { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px solid #f0f0f0; font-size: 13px; cursor: pointer; }
+.metric-row:last-child { border-bottom: none; }
+.metric-row:hover { background: #f9fafb; margin: 0 -4px; padding-left: 4px; padding-right: 4px; border-radius: 4px; }
+.metric-name { color: #444; flex: 1; }
+.metric-actual { font-weight: 700; min-width: 50px; text-align: right; }
+.metric-target { color: #999; font-size: 11px; min-width: 50px; text-align: right; }
+.metric-status { width: 22px; height: 22px; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin-left: 8px; font-size: 11px; flex-shrink: 0; }
+.st-green { background: #dcfce7; color: #16a34a; }
+.st-yellow { background: #fef9c3; color: #ca8a04; }
+.st-red { background: #fee2e2; color: #dc2626; }
+.flow-viz { background: #fff; border-radius: 12px; padding: 14px 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); margin-bottom: 16px; }
+.flow-viz h3 { font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: #666; margin-bottom: 10px; }
+.flow-chain { display: flex; align-items: center; gap: 6px; padding: 6px 0; font-size: 12px; border-bottom: 1px solid #f5f5f5; flex-wrap: wrap; }
+.flow-chain:last-child { border-bottom: none; }
+.flow-lead { background: #dbeafe; color: #1d4ed8; padding: 3px 8px; border-radius: 4px; font-weight: 600; font-size: 11px; white-space: nowrap; }
+.flow-arrow { color: #d1d5db; font-size: 14px; }
+.flow-lag { background: #fef3c7; color: #92400e; padding: 3px 8px; border-radius: 4px; font-weight: 600; font-size: 11px; white-space: nowrap; }
+.flow-hyp { color: #6b7280; font-size: 11px; font-style: italic; flex: 1; min-width: 150px; }
+.section-title { font-size: 13px; font-weight: 700; color: #374151; margin-bottom: 12px; }
+.swimlane { background: #fff; border-radius: 12px; margin-bottom: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); overflow: hidden; }
+.swimlane-header { display: flex; justify-content: space-between; align-items: center; padding: 10px 16px; cursor: pointer; user-select: none; border-bottom: 1px solid #f0f0f0; }
+.swimlane-header:hover { background: #f9fafb; }
+.swimlane-title { font-size: 14px; font-weight: 700; color: #1e293b; display: flex; align-items: center; gap: 8px; }
+.swimlane-icon { font-size: 16px; }
+.swimlane-meta { display: flex; gap: 12px; align-items: center; font-size: 11px; color: #9ca3af; }
+.swimlane-progress { font-weight: 600; }
+.swimlane-progress .done-count { color: #16a34a; }
+.swimlane-chevron { font-size: 12px; color: #9ca3af; transition: transform 0.2s; }
+.swimlane.collapsed .swimlane-chevron { transform: rotate(-90deg); }
+.swimlane.collapsed .swimlane-body { display: none; }
+.swimlane-body { display: grid; grid-template-columns: 1fr 1fr 1fr; min-height: 80px; }
+@media (max-width: 800px) { .swimlane-body { grid-template-columns: 1fr; } }
+.swim-col { padding: 10px 12px; border-right: 1px solid #f0f0f0; min-height: 80px; }
+.swim-col:last-child { border-right: none; }
+.swim-col-header { font-size: 10px; text-transform: uppercase; letter-spacing: 0.8px; font-weight: 700; padding-bottom: 6px; margin-bottom: 6px; border-bottom: 2px solid #f0f0f0; display: flex; justify-content: space-between; align-items: center; }
+.swim-col-todo .swim-col-header { border-color: #3b82f6; color: #3b82f6; }
+.swim-col-progress .swim-col-header { border-color: #f59e0b; color: #f59e0b; }
+.swim-col-done .swim-col-header { border-color: #16a34a; color: #16a34a; }
+.badge { background: #f3f4f6; color: #6b7280; font-size: 10px; padding: 2px 7px; border-radius: 10px; font-weight: 600; }
+.swim-col.drop-target { background: #f0f7ff; }
+.card { background: #fafbfc; border: 1px solid #e5e7eb; border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; cursor: grab; transition: all 0.15s ease; position: relative; }
+.card:hover { box-shadow: 0 2px 8px rgba(0,0,0,0.1); transform: translateY(-1px); }
+.card.blocked { opacity: 0.6; border-left: 3px solid #f59e0b; }
+.card-title { font-size: 13px; font-weight: 600; color: #1f2937; margin-bottom: 4px; padding-right: 16px; }
+.card-meta { font-size: 11px; color: #9ca3af; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.card-tag { font-size: 9px; padding: 2px 6px; border-radius: 4px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }
+.tag-campaign { background: #dbeafe; color: #2563eb; }
+.tag-flow { background: #fce7f3; color: #db2777; }
+.tag-ads { background: #fef3c7; color: #d97706; }
+.tag-cro { background: #f3e8ff; color: #7c3aed; }
+.tag-liveshow { background: #ffedd5; color: #ea580c; }
+.tag-design { background: #d1fae5; color: #059669; }
+.tag-product { background: #e0e7ff; color: #4f46e5; }
+.card-owner { font-size: 10px; font-weight: 600; padding: 1px 6px; border-radius: 10px; }
+.owner-rohit { background: #dbeafe; color: #2563eb; }
+.owner-ajay { background: #fef3c7; color: #d97706; }
+.owner-swetha { background: #fce7f3; color: #db2777; }
+.owner-yashin { background: #f3e8ff; color: #7c3aed; }
+.card-blocked-badge { font-size: 9px; color: #b45309; background: #fef3c7; padding: 1px 6px; border-radius: 4px; display: flex; align-items: center; gap: 3px; }
+.card-blocked-badge::before { content: '⏳'; font-size: 9px; }
+.card-lead { font-size: 10px; color: #6b7280; margin-top: 4px; }
+.card-lead span { font-weight: 600; }
+.card-del { position: absolute; top: 6px; right: 8px; background: none; border: none; color: #d1d5db; cursor: pointer; font-size: 14px; line-height: 1; }
+.card-del:hover { color: #ef4444; }
+.add-card-row { padding: 4px 0; }
+.add-card-btn { width: 100%; padding: 6px; border: 1px dashed #d1d5db; border-radius: 6px; background: transparent; color: #9ca3af; font-size: 11px; cursor: pointer; text-align: center; }
+.add-card-btn:hover { border-color: #3b82f6; color: #3b82f6; background: #eff6ff; }
+.add-card-form { display: none; }
+.add-card-form.active { display: block; }
+.add-card-form input, .add-card-form select { width: 100%; padding: 6px 8px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 12px; margin-bottom: 4px; outline: none; }
+.add-card-form input:focus, .add-card-form select:focus { border-color: #3b82f6; }
+.add-card-actions { display: flex; gap: 4px; }
+.add-card-actions button { flex: 1; padding: 6px; border: none; border-radius: 6px; font-size: 11px; font-weight: 600; cursor: pointer; }
+.add-card-save { background: #3b82f6; color: #fff; }
+.add-card-save:hover { background: #2563eb; }
+.add-card-cancel { background: #f3f4f6; color: #6b7280; }
+.add-card-cancel:hover { background: #e5e7eb; }
+.my-tasks-section { margin-top: 20px; }
+.my-tasks-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+.my-tasks-person { background: #fff; border-radius: 12px; padding: 14px 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+.my-tasks-header { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; padding-bottom: 8px; border-bottom: 2px solid #f0f0f0; }
+.my-tasks-av { width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; color: #fff; flex-shrink: 0; }
+.my-tasks-name { font-size: 13px; font-weight: 700; color: #1f2937; }
+.my-tasks-count { margin-left: auto; font-size: 11px; font-weight: 600; color: #6b7280; }
+.my-task-item { display: flex; align-items: center; gap: 8px; padding: 5px 0; border-bottom: 1px solid #f5f5f5; font-size: 12px; }
+.my-task-item:last-child { border-bottom: none; }
+.my-task-status { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.status-todo { background: #3b82f6; }
+.status-progress { background: #f59e0b; }
+.status-done { background: #16a34a; }
+.my-task-title { color: #374151; flex: 1; }
+.my-task-title.is-done { color: #9ca3af; text-decoration: line-through; }
+.my-task-proj { font-size: 10px; color: #9ca3af; white-space: nowrap; }
+</style>
+</head>
+<body>
+<div class="login-wrap" id="login-screen">
+  <div class="login-box">
+    <h1>Akruti WIG Tracker</h1>
+    <div class="subtitle">Sign in to view and update the team board</div>
+    <label>Username</label>
+    <input type="text" id="login-user" placeholder="e.g. rohit" autofocus>
+    <label>Password</label>
+    <input type="password" id="login-pass" placeholder="Enter password">
+    <button class="login-btn" onclick="doLogin()">Sign In</button>
+    <div class="login-error" id="login-error">Invalid username or password</div>
+  </div>
+</div>
+<div class="app" id="app">
+  <div class="topbar">
+    <div class="topbar-left">
+      <div class="topbar-avatar" id="topbar-avatar"></div>
+      <div>
+        <div class="topbar-name" id="topbar-name"></div>
+        <div class="topbar-role" id="topbar-role"></div>
+      </div>
+      <span style="margin-left:8px"><span class="sync-dot"></span><span class="sync-label">Live</span></span>
+    </div>
+    <button class="logout-btn" onclick="doLogout()">Sign Out</button>
+  </div>
+  <div class="tab-bar">
+    <button class="tab-btn active" onclick="switchTab('wig')">WIG Scoreboard</button>
+    <button class="tab-btn" onclick="switchTab('tasks')">Tasks</button>
+  </div>
+  <div class="tab-panel active" id="tab-wig">
+    <div class="wig-banner">
+      <div>
+        <div class="wig-label">Wildly Important Goal — Akruti</div>
+        <div class="wig-text" id="wig-title"></div>
+        <div class="wig-deadline" id="wig-deadline"></div>
+      </div>
+      <div style="text-align:right">
+        <div class="wig-number" id="wig-current"></div>
+        <div class="wig-pace" id="wig-pace"></div>
+      </div>
+    </div>
+    <div class="wig-bar-wrap"><div class="wig-bar-fill" id="wig-bar"></div></div>
+    <div class="scoreboard">
+      <div class="score-section">
+        <h3><span class="dot lead-dot"></span> Lead Measures</h3>
+        <div id="lead-metrics"></div>
+      </div>
+      <div class="score-section">
+        <h3><span class="dot lag-dot"></span> Lag Measures</h3>
+        <div id="lag-metrics"></div>
+      </div>
+    </div>
+    <div class="flow-viz">
+      <h3>Lead &rarr; Lag Hypothesis Map</h3>
+      <div id="hyp-map"></div>
+    </div>
+  </div>
+  <div class="tab-panel" id="tab-tasks">
+    <div class="section-title">Projects</div>
+    <div id="swimlanes"></div>
+    <div class="my-tasks-section">
+      <div class="section-title">My Tasks (across all projects)</div>
+      <div class="my-tasks-grid" id="my-tasks-grid"></div>
+    </div>
+  </div>
+</div>
+<script>
+var SUPA_URL='https://xuvxurryksbxewzbtypg.supabase.co';
+var SUPA_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inh1dnh1cnJ5a3NieGV3emJ0eXBnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzg4NTc4MTEsImV4cCI6MjA5NDQzMzgxMX0.do7l5Xz16qNC0McBd60MkMZIdE2sy_7ukwMOo6UFZNM';
+var TENANT_ID='4ddb8f07-fb23-4074-8d91-9940d6cd52e6';
+var sb=supabase.createClient(SUPA_URL,SUPA_KEY);
+var currentUser=null;var allUsers=[];var metrics=[];var hypotheses=[];var cards=[];var wig=null;
+var PROJECT_ORDER=['Email Flows','Campaign Calendar','Ad Scaling','Pearl Drop June 7','Kurti Bundles'];
+var PROJECT_ICONS={'Email Flows':'✉️','Campaign Calendar':'📅','Ad Scaling':'💰','Pearl Drop June 7':'🪨','Kurti Bundles':'👚'};
+var OWNER_COLORS={rohit:'#3b82f6',ajay:'#f59e0b',swetha:'#ec4899',yashin:'#8b5cf6'};
+var OWNER_NAMES={rohit:'Rohit',ajay:'Ajay',swetha:'Swetha',yashin:'Yashin'};
+function switchTab(tab){document.querySelectorAll('.tab-btn').forEach(function(b){b.classList.remove('active')});document.querySelectorAll('.tab-panel').forEach(function(p){p.classList.remove('active')});document.getElementById('tab-'+tab).classList.add('active');document.querySelector('.tab-btn[onclick*="'+tab+'"]').classList.add('active')}
+async function doLogin(){var u=document.getElementById('login-user').value.trim().toLowerCase();var p=document.getElementById('login-pass').value;var{data,error}=await sb.from('users').select('*').eq('tenant_id',TENANT_ID).eq('username',u).eq('password',p).single();if(error||!data){document.getElementById('login-error').style.display='block';return}currentUser=data;sessionStorage.setItem('akruti_user',JSON.stringify(data));showApp()}
+function doLogout(){currentUser=null;sessionStorage.removeItem('akruti_user');document.getElementById('app').classList.remove('active');document.getElementById('login-screen').style.display='flex';document.getElementById('login-user').value='';document.getElementById('login-pass').value='';document.getElementById('login-error').style.display='none'}
+(function(){try{var s=sessionStorage.getItem('akruti_user');if(s){currentUser=JSON.parse(s);showApp()}}catch(e){}document.getElementById('login-pass').addEventListener('keydown',function(e){if(e.key==='Enter')doLogin()});document.getElementById('login-user').addEventListener('keydown',function(e){if(e.key==='Enter')document.getElementById('login-pass').focus()})})()
+async function showApp(){document.getElementById('login-screen').style.display='none';document.getElementById('app').classList.add('active');var av=document.getElementById('topbar-avatar');av.textContent=currentUser.avatar;av.style.background=OWNER_COLORS[currentUser.username]||'#6b7280';document.getElementById('topbar-name').textContent=currentUser.display_name;document.getElementById('topbar-role').textContent=currentUser.role;await loadAll();setupRealtime()}
+async function loadAll(){var[wRes,uRes,mRes,hRes,cRes]=await Promise.all([sb.from('wigs').select('*').eq('tenant_id',TENANT_ID).eq('is_active',true).single(),sb.from('users').select('*').eq('tenant_id',TENANT_ID).order('created_at'),sb.from('metrics').select('*').eq('tenant_id',TENANT_ID).order('sort_order'),sb.from('hypotheses').select('*').eq('tenant_id',TENANT_ID),sb.from('cards').select('*').eq('tenant_id',TENANT_ID).order('sort_order')]);wig=wRes.data;allUsers=uRes.data||[];metrics=mRes.data||[];hypotheses=hRes.data||[];cards=cRes.data||[];renderAll()}
+function renderAll(){renderWig();renderMetrics();renderHypotheses();renderSwimlanes();renderMyTasks()}
+function setupRealtime(){sb.channel('akruti-board').on('postgres_changes',{event:'*',schema:'public',table:'metrics',filter:'tenant_id=eq.'+TENANT_ID},function(){refreshTable('metrics')}).on('postgres_changes',{event:'*',schema:'public',table:'cards',filter:'tenant_id=eq.'+TENANT_ID},function(){refreshTable('cards')}).subscribe()}
+async function refreshTable(table){var{data}=await sb.from(table).select('*').eq('tenant_id',TENANT_ID).order('sort_order');if(table==='metrics'){metrics=data||[];renderMetrics();renderWig()}if(table==='cards'){cards=data||[];renderSwimlanes();renderMyTasks()}}
+function renderWig(){if(!wig)return;document.getElementById('wig-title').textContent=wig.title;document.getElementById('wig-deadline').textContent='Target: '+wig.deadline+'  |  WIG Session #1: Monday May 19';var ds=metrics.find(function(m){return m.name==='Daily Gross Sales'});if(ds){var pct=Math.min(100,Math.round((ds.actual/ds.target)*100));document.getElementById('wig-current').textContent='$'+ds.actual;document.getElementById('wig-pace').textContent=pct+'% of target';document.getElementById('wig-bar').style.width=pct+'%'}}
+function stIcon(a,t){var r=a/t;if(r>=0.9)return'<div class="metric-status st-green">&#10003;</div>';if(r>=0.5)return'<div class="metric-status st-yellow">~</div>';return'<div class="metric-status st-red">!</div>'}
+function fmtVal(m){return m.prefix?m.unit+m.actual:m.actual+m.unit}
+function fmtTgt(m){return m.prefix?'/ '+m.unit+m.target:'/ '+m.target+m.unit}
+function renderMetrics(){['lead','lag'].forEach(function(type){var el=document.getElementById(type==='lead'?'lead-metrics':'lag-metrics');el.innerHTML=metrics.filter(function(m){return m.type===type}).map(function(m){return'<div class="metric-row" onclick="editMetric(\''+m.id+'\')"><span class="metric-name">'+m.name+'</span><span class="metric-actual">'+fmtVal(m)+'</span><span class="metric-target">'+fmtTgt(m)+'</span>'+stIcon(m.actual,m.target)+'</div>'}).join('')})}
+async function editMetric(id){var m=metrics.find(function(x){return x.id===id});if(!m)return;var v=prompt('Update "'+m.name+'" (current: '+m.actual+'):',m.actual);if(v===null)return;var n=parseFloat(v);if(isNaN(n))return;await sb.from('metrics').update({actual:n,updated_at:new Date().toISOString()}).eq('id',id);m.actual=n;renderMetrics();renderWig()}
+function renderHypotheses(){document.getElementById('hyp-map').innerHTML=hypotheses.map(function(h){return'<div class="flow-chain"><span class="flow-lead">'+h.lead_name+'</span><span class="flow-arrow">&rarr;</span><span class="flow-lag">'+h.lag_name+'</span><span class="flow-hyp">'+h.description+'</span></div>'}).join('')}
+function renderSwimlanes(){var container=document.getElementById('swimlanes');var groups={};cards.forEach(function(c){var p=c.project||'Uncategorized';if(!groups[p])groups[p]=[];groups[p].push(c)});var allProj=PROJECT_ORDER.slice();Object.keys(groups).forEach(function(p){if(allProj.indexOf(p)===-1)allProj.push(p)});container.innerHTML=allProj.map(function(proj){var pc=groups[proj]||[];var doneCnt=pc.filter(function(c){return c.column_name==='done'}).length;var icon=PROJECT_ICONS[proj]||'📌';return'<div class="swimlane" id="swim-'+slug(proj)+'"><div class="swimlane-header" onclick="toggleSwimlane(this)"><div class="swimlane-title"><span class="swimlane-icon">'+icon+'</span> '+proj+'</div><div class="swimlane-meta"><span class="swimlane-progress"><span class="done-count">'+doneCnt+'</span>/'+pc.length+' done</span><span class="swimlane-chevron">▼</span></div></div><div class="swimlane-body">'+renderSwimCol(proj,'todo','To Do',pc)+renderSwimCol(proj,'progress','In Progress',pc)+renderSwimCol(proj,'done','Done',pc)+'</div></div>'}).join('');document.querySelectorAll('.swim-col').forEach(function(col){col.addEventListener('dragover',function(e){e.preventDefault();col.classList.add('drop-target')});col.addEventListener('dragleave',function(){col.classList.remove('drop-target')});col.addEventListener('drop',function(e){e.preventDefault();col.classList.remove('drop-target');moveCard(e.dataTransfer.getData('text/plain'),col.dataset.col,col.dataset.project)})})}
+function renderSwimCol(project,colName,label,projectCards){var cc=projectCards.filter(function(c){return c.column_name===colName});var cls=colName==='todo'?'swim-col-todo':colName==='progress'?'swim-col-progress':'swim-col-done';var addId='add-'+slug(project)+'-'+colName;var byOwner={};cc.forEach(function(c){var o=c.assigned_to||'unassigned';if(!byOwner[o])byOwner[o]=[];byOwner[o].push(c)});var cardsHtml='';Object.keys(byOwner).sort().forEach(function(owner){byOwner[owner].forEach(function(c){var isBlocked=c.blocked_by&&c.blocked_by.length>0&&c.column_name!=='done';cardsHtml+='<div class="card'+(isBlocked?' blocked':'')+'" draggable="true" data-id="'+c.id+'" ondragstart="dStart(event)" ondragend="dEnd(event)"><button class="card-del" onclick="delCard(\''+c.id+'\')">&times;</button><div class="card-title">'+c.title+'</div><div class="card-meta"><span class="card-tag tag-'+c.category+'">'+c.category+'</span>'+(c.assigned_to?'<span class="card-owner owner-'+c.assigned_to+'">'+(OWNER_NAMES[c.assigned_to]||c.assigned_to)+'</span>':'')+(c.due?'<span style="font-size:10px">'+c.due+'</span>':'')+(isBlocked?'<span class="card-blocked-badge">waiting: '+c.blocked_by+'</span>':'')+'</div>'+(c.lead_measure?'<div class="card-lead">targets &rarr; <span>'+c.lead_measure+'</span></div>':'')+'</div>'})});return'<div class="swim-col '+cls+'" data-col="'+colName+'" data-project="'+project+'"><div class="swim-col-header">'+label+' <span class="badge">'+cc.length+'</span></div>'+cardsHtml+'<div class="add-card-row"><button class="add-card-btn" onclick="showAddCard(\''+addId+'\')">'+'+ Add card</button><div class="add-card-form" id="'+addId+'"><input type="text" placeholder="Card title..." class="add-card-title"><select class="add-card-category"><option value="campaign">Campaign</option><option value="flow">Flow</option><option value="ads">Ads</option><option value="cro">CRO</option><option value="design">Design</option><option value="product">Product</option><option value="liveshow">Live Show</option></select><select class="add-card-owner"><option value="">Unassigned</option><option value="rohit">Rohit</option><option value="ajay">Ajay</option><option value="swetha">Swetha</option><option value="yashin">Yashin</option></select><div class="add-card-actions"><button class="add-card-save" onclick="saveNewCard(\''+addId+'\',\''+project+'\',\''+colName+'\')">'+'Save</button><button class="add-card-cancel" onclick="hideAddCard(\''+addId+'\')">'+'Cancel</button></div></div></div></div>'}
+function renderMyTasks(){var grid=document.getElementById('my-tasks-grid');var people=['rohit','ajay','swetha','yashin'];grid.innerHTML=people.map(function(uname){var uc=cards.filter(function(c){return c.assigned_to===uname});if(uc.length===0)return'';var doneCnt=uc.filter(function(c){return c.column_name==='done'}).length;return'<div class="my-tasks-person"><div class="my-tasks-header"><div class="my-tasks-av" style="background:'+(OWNER_COLORS[uname]||'#6b7280')+'">'+uname.charAt(0).toUpperCase()+'</div><div class="my-tasks-name">'+(OWNER_NAMES[uname]||uname)+'</div><div class="my-tasks-count">'+doneCnt+'/'+uc.length+'</div></div>'+uc.map(function(c){var stCls=c.column_name==='done'?'status-done':c.column_name==='progress'?'status-progress':'status-todo';var isDone=c.column_name==='done';return'<div class="my-task-item"><div class="my-task-status '+stCls+'"></div><div class="my-task-title'+(isDone?' is-done':'')+'">'+c.title+'</div><div class="my-task-proj">'+(c.project||'')+'</div></div>'}).join('')+'</div>'}).join('')}
+function slug(s){return s.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/(^-|-$)/g,'')}
+function toggleSwimlane(h){h.parentElement.classList.toggle('collapsed')}
+function showAddCard(id){var f=document.getElementById(id);f.classList.add('active');f.querySelector('.add-card-title').focus()}
+function hideAddCard(id){var f=document.getElementById(id);f.classList.remove('active');f.querySelector('.add-card-title').value=''}
+function dStart(e){e.target.classList.add('dragging');e.dataTransfer.setData('text/plain',e.target.dataset.id);e.dataTransfer.effectAllowed='move'}
+function dEnd(e){e.target.classList.remove('dragging')}
+async function saveNewCard(formId,project,colName){var form=document.getElementById(formId);var title=form.querySelector('.add-card-title').value.trim();var category=form.querySelector('.add-card-category').value;var owner=form.querySelector('.add-card-owner').value;if(!title)return;var{data}=await sb.from('cards').insert({tenant_id:TENANT_ID,title:title,category:category,column_name:colName,project:project,assigned_to:owner,lead_measure:'',sort_order:cards.length+1}).select().single();if(data)cards.push(data);hideAddCard(formId);renderSwimlanes();renderMyTasks()}
+async function moveCard(id,newCol,newProj){var updates={column_name:newCol};if(newProj)updates.project=newProj;await sb.from('cards').update(updates).eq('id',id);var c=cards.find(function(x){return x.id===id});if(c){c.column_name=newCol;if(newProj)c.project=newProj}renderSwimlanes();renderMyTasks()}
+async function delCard(id){if(!confirm('Remove this card?'))return;await sb.from('cards').delete().eq('id',id);cards=cards.filter(function(c){return c.id!==id});renderSwimlanes();renderMyTasks()}
+</script>
+</body>
+</html>
